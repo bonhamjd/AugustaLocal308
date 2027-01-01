@@ -86,7 +86,7 @@
     html += '<p class="course">' + esc(course.name || '') + '</p>';
     html += '<p class="meta">' + esc(tee) + (yards ? ' · ' + yards + ' yds' : '') + (par ? ' · Par ' + par : ' · Par not set') + ' · ' + f.gimmeFeet + ' ft gimmes</p>';
     if (!state.data.seasonStarted && !state.data.preview) html += '<p class="meta">Entry opens Jan 4.</p>';
-    if (state.data.preview && !state.data.seasonStarted) html += '<p class="meta">Preview entry is open for week 1.</p>';
+    if (state.data.preview && !state.data.seasonStarted) html += '<p class="meta">Preview entry is open.</p>';
 
     var matches = state.data.matches.filter(function (m) { return m.week === n && m.flightId === state.flight; });
     matches.forEach(function (m) {
@@ -96,8 +96,9 @@
       var cb = m.teamB ? card(m.teamB, n) : null;
       html += '<div class="match">';
       if (!b) {
+        html += '<a href="#enter/' + esc(m.teamA) + '" style="text-decoration:none;color:inherit">';
         html += '<div class="side"><span class="name">Bye: ' + esc(a.name) + '</span>' + scoreLabel(ca, state.data.entryOpen) + '</div>';
-        if (state.data.entryOpen) html += '<a class="enter" href="#enter/' + esc(m.teamA) + '">Enter score</a>';
+        html += '</a>';
       } else {
         html += '<a href="#enter/' + esc(m.teamA) + '/' + esc(m.teamB) + '" style="text-decoration:none;color:inherit">';
         html += '<div class="side"><span class="name">' + esc(a.name) + '</span>' + scoreLabel(ca, state.data.entryOpen) + '</div>';
