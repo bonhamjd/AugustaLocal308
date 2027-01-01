@@ -20,6 +20,16 @@
   to = "/admin.html"
   status = 200
 
+[[redirects]]
+  from = "/league"
+  to = "/league.html"
+  status = 200
+
+[[redirects]]
+  from = "/league/admin"
+  to = "/league-admin.html"
+  status = 200
+
 [[headers]]
   for = "/*"
   [headers.values]
@@ -32,6 +42,21 @@
   for = "/admin.html"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/league.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/league-admin.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/api/*"
+  [headers.values]
+    Cache-Control = "no-store"
 
 [[headers]]
   for = "/members.html"

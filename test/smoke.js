@@ -666,5 +666,9 @@ const verifyLogin = require('../netlify/functions/verify-login');
     assert.strictEqual(r.statusCode, 404);
   });
 
+  const leagueChecks = await require('./league').run();
+  passed += leagueChecks.passed;
+  failed += leagueChecks.failed;
+
   console.log('\n' + passed + ' checks passed' + (failed ? ', ' + failed + ' FAILED' : '') + '\n');
 })();

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>League admin · Augusta Local 308</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="uploads/AL308%20Logo.webp" type="image/webp">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/league.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="top-row">
+      <a class="brand" href="/league">
+        <img src="/uploads/AL308%20Logo.webp" alt="">
+        <span>League admin</span>
+      </a>
+      <a href="/league" class="muted" style="margin-left:auto;text-decoration:none">League</a>
+    </div>
+  </div>
+</header>
+<main class="wrap" style="padding-bottom:48px">
+  <section id="login">
+    <h1 style="margin-top:24px">Admin login</h1>
+    <p class="meta">Use the same email and password as the club dashboard.</p>
+    <form id="login-form" class="stack" style="margin-top:16px">
+      <div>
+        <label class="label" for="email">Email</label>
+        <input class="field" id="email" type="email" autocomplete="username">
+      </div>
+      <div>
+        <label class="label" for="password">Password</label>
+        <input class="field" id="password" type="password" autocomplete="current-password">
+      </div>
+      <p class="err hidden" id="login-err"></p>
+      <button class="btn" type="submit">Log in</button>
+    </form>
+  </section>
+  <section id="admin" hidden>
+    <div class="admin-tabs" id="admin-tabs">
+      <button type="button" data-pane="scores" aria-pressed="true">Scores</button>
+      <button type="button" data-pane="teams">Teams</button>
+      <button type="button" data-pane="schedule">Schedule</button>
+      <button type="button" data-pane="sessions">Sessions</button>
+    </div>
+    <div id="pane"></div>
+  </section>
+</main>
+<script src="/league-admin.js"></script>
+</body>
+</html>
