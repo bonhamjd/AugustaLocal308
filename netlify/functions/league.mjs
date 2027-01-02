@@ -89,6 +89,7 @@ async function saveCard(req, body, admin) {
 
 export default async (req) => {
   try {
+    http.store.noteRequest(req);
     if (!http.originOk(req)) return http.json(403, { error: 'origin' });
     if (!http.shared.ENV.sessionSecret()) return http.json(503, { error: 'unavailable' });
 

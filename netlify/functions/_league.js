@@ -19,6 +19,7 @@ const COURSES = [
   { id: 'ocean-dunes', name: 'Ocean Dunes', tee: 'Blue', yards: 6016, par: 72, alternate: true },
   { id: 'kingsley', name: 'Kingsley Club', tee: 'White', yards: 5893, par: 71, alternate: true },
 ].map((c) => Object.assign({}, c, {
+  tees: [{ name: c.tee, yards: c.yards }],
   nine: { side: 'front', tee: null, yards: null, par: null },
 }));
 
@@ -33,9 +34,6 @@ const SEED_TEAMS = [
   { id: 'isaak-levi', players: ['Isaak', 'Levi'], flightId: '18' },
   { id: 'ryan-dean', players: ['Ryan', 'Dean Weiss'], flightId: '18' },
   { id: 'shane-todd', players: ['Shane', 'Todd Siel'], flightId: '18' },
-  { id: 'bailey-britney', players: ['Bailey Lennemann', 'Britney Scaff'], flightId: '9' },
-  { id: 'cece-sally', players: ['CeCe', 'Sally'], flightId: '9' },
-  { id: 'erica-leah', players: ['Erica', 'Leah'], flightId: '9' },
 ];
 
 function teamName(players) {
@@ -626,6 +624,70 @@ function standingsFor(session, catalog, flightId, now) {
   return { qualifying: qualifying, seasonOver: seasonOver, rows: rows, winner: seasonOver && rows[0] ? rows[0].name : null };
 }
 
+function pickTee(tees, target, min, max) {
+  const list = (tees || []).filter((t) => t && t.name && t.yards != null);
+  if (!list.length) return { name: '', yards: null };
+  const inRange = min != null ? list.filter((t) => t.yards >= min && t.yards <= max) : list;
+  const pool = inRange.length ? inRange : list;
+  return pool.slice().sort((a, b) => Math.abs(a.yards - target) - Math.abs(b.yards - target) || a.yards - b.yards)[0];
+}
+
+function teeForWeek(session, catalog, week, flightId) {
+  const override = week && week.tees && week.tees[flightId];
+  if (override && (override.name || override.yards != null)) {
+    return { name: override.name || '', yards: override.yards == null ? null : override.yards };
+  }
+  const course = courseById(catalog, week.courseId);
+  if (!course) return { name: '', yards: null };
+  if (flightId === '9') {
+    const candidates = (course.tees || []).filter((t) => t.yards >= 4800 && t.yards <= 5600);
+    const chosen = candidates.length ? pickTee(candidates, 5200) : { name: '' };
+    return {
+      name: (course.nine && course.nine.tee) || chosen.name || '',
+      yards: course.nine && course.nine.yards != null ? course.nine.yards : null,
+    };
+  }
+  if (course.tees && course.tees.length) return pickTee(course.tees, 6000, 5800, 6200);
+  return { name: course.tee || '', yards: course.yards == null ? null : course.yards };
+}
+
+function dropNineFlight(session) {
+  const nineIds = {};
+  (session.teams || []).forEach((t) => {
+    if (t.flightId === '9') nineIds[t.id] = true;
+  });
+  const hadNine = (session.flights || []).some((f) => f.id === '9') || Object.keys(nineIds).length > 0;
+  if (!hadNine) return false;
+  session.flights = (session.flights || []).filter((f) => f.id !== '9');
+  session.teams = (session.teams || []).filter((t) => t.flightId !== '9');
+  session.matches = (session.matches || []).filter((m) => m.flightId !== '9');
+  Object.keys(session.cards || {}).forEach((key) => {
+    const teamId = key.split(':')[0];
+    if (nineIds[teamId]) delete session.cards[key];
+  });
+  return true;
+}
+
+function publicCourseList(session, catalog) {
+  return {
+    id: session.id,
+    name: session.name,
+    startDate: session.startDate,
+    endDate: session.weeks.length ? session.weeks[session.weeks.length - 1].endDate : session.startDate,
+    weekCount: session.weekCount,
+    weeks: session.weeks.map((w) => {
+      const course = courseById(catalog, w.courseId);
+      return {
+        number: w.number,
+        startDate: w.startDate,
+        endDate: w.endDate,
+        courseName: course ? course.name : '',
+        tee: teeForWeek(session, catalog, w, '18'),
+      };
+    }),
+  };
+}
+
 function publicSession(session, catalog, now, preview) {
   const weekNumber = currentWeekNumber(session, now);
   const flights = {};
@@ -647,7 +709,11 @@ function publicSession(session, catalog, now, preview) {
     teams: session.teams,
     weeks: session.weeks.map((w) => {
       const course = courseById(catalog, w.courseId);
-      return Object.assign({}, w, { course: course });
+      return Object.assign({}, w, {
+        course: course,
+        tee18: teeForWeek(session, catalog, w, '18'),
+        tee9: teeForWeek(session, catalog, w, '9'),
+      });
     }),
     matches: session.matches,
     cards: session.cards,
@@ -684,7 +750,6 @@ function seedSession(now) {
     handicapMode: 'first2',
     flights: [
       { id: '18', name: '18 Hole', holes: 18, targetYards: 6000, gimmeFeet: 6, mulligans: 'glitches only' },
-      { id: '9', name: '9 Hole', holes: 9, targetYards: 5200, gimmeFeet: 16, mulligans: 'glitches only' },
     ],
     teams: SEED_TEAMS.map((t) => makeTeam(t.id, t.players, t.flightId, 1)),
     weeks: buildWeeks(startDate, 12, WEEK_COURSES),
@@ -768,6 +833,10 @@ module.exports = {
   entryOpen,
   matchResult,
   standingsFor,
+  pickTee,
+  teeForWeek,
+  dropNineFlight,
+  publicCourseList,
   publicSession,
   seedSession,
   seedIndex,
