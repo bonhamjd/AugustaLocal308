@@ -23,6 +23,8 @@ Deploys: push to `main` on GitHub, Netlify builds it.
 public/
   index.html          the whole public site, reserve panel first
   admin.html          the dashboard, gated by the admin function
+  league.html         winter league: this week, scores, schedule, standings
+  league-admin.html   league admin, same login as the dashboard
   uploads/            images
 netlify/functions/
   _shared.js          env, tokens, passwords, Stripe, Cal.com. Start here.
@@ -39,6 +41,8 @@ netlify/functions/
   schedule.js         who's on the sim, masked names, no emails
   cal-webhook.js      declines anyone who books via cal.com directly
   admin.js            the dashboard numbers
+  league.mjs          /api/league, PIN cookie, score cards
+  league-admin.mjs    /api/league-admin, unlock, teams, schedule
   diag.js             config check, see below
 test/smoke.js         64 offline checks. Run before every push.
 ```
@@ -58,6 +62,7 @@ node test/smoke.js
 
 No network, no Netlify, no Blobs. Stripe, Cal.com and Resend are stubbed and the
 store runs in memory. This proves the logic. It cannot prove a live key works.
+League checks cover handicaps, byes, locks, and concurrent writes.
 
 ## When something "works" but nothing happens
 
@@ -80,6 +85,7 @@ prints a secret. Not linked from anywhere.
 | `RESEND_FROM` | yes | Must be a domain verified in Resend |
 | `MEMBER_ALLOWLIST` | yes | Comps and the owner. JD has no Stripe subscription |
 | `ADMIN_EMAILS` | yes | Who can open `/admin`. Falls back to the allowlist |
+| `LEAGUE_PIN` | yes for production | League PIN, 3 to 8 digits. Preview deploys generate one if this is unset |
 | `CALCOM_USERNAME` | no | Default `al308` |
 | `CALCOM_EVENT_SLUG` | no | Default `bookbay` |
 | `CALCOM_EVENT_TYPE_ID` | no | Use instead of username + slug |
