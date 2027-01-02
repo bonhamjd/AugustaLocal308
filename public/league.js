@@ -42,6 +42,50 @@
     if (week && week <= 2) return null;
     return row ? row.handicap : null;
   }
+  function chicagoToday() {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date());
+  }
+  function weekByDate() {
+    var today = chicagoToday();
+    var found = state.data.weeks.find(function (w) { return today >= w.startDate && today <= w.endDate; });
+    return found ? found.number : null;
+  }
+  function flightTeams(week) {
+    return state.data.teams.filter(function (t) {
+      if (t.flightId !== state.flight) return false;
+      if (week < t.startWeek) return false;
+      if (t.endWeek != null && week > t.endWeek) return false;
+      return t.active !== false || (t.endWeek != null && week <= t.endWeek);
+    });
+  }
+  function weekPlayed(w) {
+    if (chicagoToday() > w.endDate) return true;
+    var teams = flightTeams(w.number);
+    if (!teams.length) return false;
+    return teams.every(function (t) {
+      var c = card(t.id, w.number);
+      return c && c.status === 'complete';
+    });
+  }
+  function chip(kind, label) {
+    return '<span class="chip ' + kind + '">' + esc(label) + '</span>';
+  }
+  function matchChips(match, week) {
+    if (!match.teamB) return chip('bye', 'Bye');
+    var a = card(match.teamA, week);
+    var b = card(match.teamB, week);
+    if (!a || !b || a.status !== 'complete' || b.status !== 'complete') return '';
+    var rowA = state.data.standings[state.flight].rows.find(function (r) { return r.teamId === match.teamA; });
+    var roundA = rowA && rowA.rounds.find(function (x) { return x.week === week; });
+    var rowB = state.data.standings[state.flight].rows.find(function (r) { return r.teamId === match.teamB; });
+    var roundB = rowB && rowB.rounds.find(function (x) { return x.week === week; });
+    if (!roundA || !roundB) return '';
+    if (roundA.net < roundB.net) return chip('win', team(match.teamA).name);
+    if (roundB.net < roundA.net) return chip('win', team(match.teamB).name);
+    return chip('tie', 'Tie');
+  }
 
   function setChrome(on) {
     document.getElementById('flights').hidden = !on;
@@ -80,8 +124,9 @@
     var tee = nine ? ((course.nine && course.nine.tee) || 'Front 9') : (course.tee + ' tees');
     var yards = nine ? (course.nine && course.nine.yards) : course.yards;
     var par = nine ? (course.nine && course.nine.par) : course.par;
-    var html = '';
-    html += '<p class="kicker">Week ' + n + (n <= 2 ? ' · Handicap week' : '') + '</p>';
+    var dated = weekByDate();
+    var html = '<div class="week-block current">';
+    html += '<p class="kicker">' + (dated === n ? 'This week' : 'Next') + ' · Week ' + n + (n <= 2 ? ' · Handicap week' : '') + '</p>';
     html += '<h1>' + esc(fmtDate(w.startDate) + ' to ' + fmtDate(w.endDate)) + '</h1>';
     html += '<p class="course">' + esc(course.name || '') + '</p>';
     html += '<p class="meta">' + esc(tee) + (yards ? ' · ' + yards + ' yds' : '') + (par ? ' · Par ' + par : ' · Par not set') + ' · ' + f.gimmeFeet + ' ft gimmes</p>';
@@ -104,30 +149,68 @@
         html += '<div class="side"><span class="name">' + esc(a.name) + '</span>' + scoreLabel(ca, state.data.entryOpen) + '</div>';
         html += '<div class="side"><span class="name">' + esc(b.name) + '</span>' + scoreLabel(cb, state.data.entryOpen) + '</div>';
         html += '</a>';
-        if (ca && cb && ca.status === 'complete' && cb.status === 'complete') {
-          html += '<div class="result">Both cards in</div>';
-        } else {
-          html += '<div class="result">Waiting</div>';
-        }
+        var chips = matchChips(m, n);
+        html += '<div class="result">' + (chips || '<span class="wait">Waiting</span>') + '</div>';
       }
       html += '</div>';
     });
+    html += '</div>';
     app.innerHTML = html;
   }
 
-  function renderSchedule() {
-    var html = '<h1>Schedule</h1>';
-    state.data.weeks.forEach(function (w) {
-      var open = w.number === state.data.currentWeek ? ' open' : '';
-      html += '<details class="week"' + open + '><summary><span>Week ' + w.number + '</span><span class="when">' + esc(fmtDate(w.startDate) + ' to ' + fmtDate(w.endDate)) + '</span></summary>';
-      html += '<p class="meta">' + esc((w.course && w.course.name) || '') + '</p>';
-      state.data.matches.filter(function (m) { return m.week === w.number && m.flightId === state.flight; }).forEach(function (m) {
-        var a = team(m.teamA);
-        if (!m.teamB) html += '<div class="pair">Bye: ' + esc(a.name) + '</div>';
-        else html += '<div class="pair">' + esc(a.name) + ' vs. ' + esc(team(m.teamB).name) + '</div>';
-      });
-      html += '</details>';
+  function matchLines(week) {
+    var html = '';
+    state.data.matches.filter(function (m) { return m.week === week && m.flightId === state.flight; }).forEach(function (m) {
+      var a = team(m.teamA);
+      html += '<div class="pair">';
+      if (!m.teamB) html += 'Bye: ' + esc(a.name);
+      else html += esc(a.name) + ' vs. ' + esc(team(m.teamB).name);
+      var chips = matchChips(m, week);
+      if (chips) html += ' ' + chips;
+      html += '</div>';
     });
+    return html;
+  }
+
+  function openWeek(w, label) {
+    var current = weekByDate() === w.number;
+    var html = '<section class="week-block' + (current ? ' current' : '') + '">';
+    html += '<p class="kicker">' + esc(label) + '</p>';
+    html += '<h2>Week ' + w.number + '</h2>';
+    html += '<p class="meta">' + esc(fmtDate(w.startDate) + ' to ' + fmtDate(w.endDate)) + ' · ' + esc((w.course && w.course.name) || '') + '</p>';
+    html += matchLines(w.number);
+    html += '</section>';
+    return html;
+  }
+
+  function renderSchedule() {
+    var dated = weekByDate();
+    var openWeeks = [];
+    var played = [];
+    state.data.weeks.forEach(function (w) {
+      if (weekPlayed(w)) played.push(w);
+      else openWeeks.push(w);
+    });
+    openWeeks.sort(function (a, b) {
+      if (dated && a.number === dated) return -1;
+      if (dated && b.number === dated) return 1;
+      return a.number - b.number;
+    });
+    var html = '<h1>Schedule</h1>';
+    openWeeks.forEach(function (w) {
+      var label = dated === w.number ? 'This week' : (dated == null && w.number === openWeeks[0].number ? 'Next' : 'Upcoming');
+      html += openWeek(w, label);
+    });
+    if (played.length) {
+      html += '<div class="played"><h2>Played</h2>';
+      played.forEach(function (w) {
+        html += '<details class="week"><summary><span>Week ' + w.number + (dated === w.number ? ' · This week' : '') + '</span><span class="when">' + esc(fmtDate(w.startDate) + ' to ' + fmtDate(w.endDate)) + '</span></summary>';
+        html += '<p class="meta">' + esc((w.course && w.course.name) || '') + '</p>';
+        html += matchLines(w.number);
+        html += '</details>';
+      });
+      html += '</div>';
+    }
     app.innerHTML = html;
   }
 
@@ -139,8 +222,9 @@
     if (table.qualifying) {
       html += '<p class="meta">Handicap weeks. Ranks start in week 3.</p>';
       html += '<table><thead><tr><th>Team</th><th class="num">Gross</th><th class="num">HCP</th></tr></thead><tbody>';
-      table.rows.forEach(function (r) {
-        html += '<tr><td><button class="teamlink" data-team="' + esc(r.teamId) + '">' + esc(r.name) + '</button></td>';
+      table.rows.forEach(function (r, i) {
+        var lead = i === 0 && r.avgGross != null ? ' class="leader"' : '';
+        html += '<tr' + lead + '><td><button class="teamlink" data-team="' + esc(r.teamId) + '">' + esc(r.name) + '</button></td>';
         html += '<td class="num">' + (r.avgGross == null ? '—' : r.avgGross.toFixed(1)) + '</td>';
         html += '<td class="num">' + fmtH(r.handicap) + '</td></tr>';
       });
@@ -148,8 +232,10 @@
     } else {
       html += '<table><thead><tr><th>#</th><th>Team</th><th class="num">W-T-L</th><th class="num">Pts</th><th class="num">HCP</th></tr></thead><tbody>';
       table.rows.forEach(function (r) {
-        html += '<tr><td class="num">' + esc(r.rank) + '</td><td><button class="teamlink" data-team="' + esc(r.teamId) + '">' + esc(r.name) + '</button></td>';
-        html += '<td class="num">' + esc(r.record) + '</td><td class="num">' + esc(r.pts) + '</td><td class="num">' + fmtH(r.handicap) + '</td></tr>';
+        var lead = r.rank === 1 ? ' class="leader"' : '';
+        html += '<tr' + lead + '><td class="num">' + esc(r.rank) + '</td><td><button class="teamlink" data-team="' + esc(r.teamId) + '">' + esc(r.name) + '</button></td>';
+        html += '<td class="num"><span class="chips">' + chip('win', r.w + ' W') + chip('tie', r.t + ' T') + chip('loss', r.l + ' L') + '</span></td>';
+        html += '<td class="num">' + esc(r.pts) + '</td><td class="num">' + fmtH(r.handicap) + '</td></tr>';
       });
       html += '</tbody></table>';
     }
