@@ -126,7 +126,7 @@
     html += '<input class="field" id="sweeks" inputmode="numeric" value="12">';
     html += '<label class="meta"><input type="checkbox" id="scopy" checked> Copy teams</label>';
     html += '<button class="btn" id="create-session">Create</button></div>';
-    html += '<h2 style="margin-top:18px">League PIN</h2><div class="stack"><input class="field" id="newpin" maxlength="4" inputmode="numeric" placeholder="4 digits"><button class="btn" id="set-pin">Change PIN</button></div>';
+    html += '<h2 style="margin-top:18px">League PIN</h2><div class="stack"><input class="field" id="newpin" maxlength="8" inputmode="numeric" placeholder="3 to 8 digits"><button class="btn" id="set-pin">Change PIN</button></div>';
     html += '<div class="btn-row"><a class="btn-ghost" href="/api/league-admin?export=csv">Export CSV</a><a class="btn-ghost" href="/api/league-admin?export=json">JSON backup</a></div>';
     return html;
   }

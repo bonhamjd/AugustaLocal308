@@ -85,7 +85,7 @@ prints a secret. Not linked from anywhere.
 | `RESEND_FROM` | yes | Must be a domain verified in Resend |
 | `MEMBER_ALLOWLIST` | yes | Comps and the owner. JD has no Stripe subscription |
 | `ADMIN_EMAILS` | yes | Who can open `/admin`. Falls back to the allowlist |
-| `LEAGUE_PIN` | yes for production | 4-digit league PIN. Preview deploys generate one if this is unset |
+| `LEAGUE_PIN` | yes for production | League PIN, 3 to 8 digits. Preview deploys generate one if this is unset |
 | `CALCOM_USERNAME` | no | Default `al308` |
 | `CALCOM_EVENT_SLUG` | no | Default `bookbay` |
 | `CALCOM_EVENT_TYPE_ID` | no | Use instead of username + slug |

@@ -114,6 +114,10 @@ function randomPin() {
   return String(crypto.randomInt(0, 10000)).padStart(4, '0');
 }
 
+function validPin(pin) {
+  return /^\d{3,8}$/.test(String(pin || ''));
+}
+
 function randomPassword() {
   return crypto.randomBytes(9).toString('base64url');
 }
@@ -125,7 +129,7 @@ async function ensureAuth() {
   const envPin = String(process.env.LEAGUE_PIN || '').trim();
   let pin = envPin;
   let generated = false;
-  if (!/^\d{4}$/.test(pin)) {
+  if (!validPin(pin)) {
     if (store.isProduction()) {
       const err = new Error('LEAGUE_PIN is not set');
       err.code = 'pin_unset';
@@ -299,6 +303,7 @@ module.exports = {
   withSessionWrite,
   audit,
   validGross,
+  validPin,
   pinLocked,
   notePinFail,
   clearPinFails,

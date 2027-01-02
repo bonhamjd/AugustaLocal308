@@ -74,7 +74,7 @@ export default async (req) => {
 
     if (body.action === 'set-pin') {
       const pin = String(body.pin || '');
-      if (!/^\d{4}$/.test(pin)) return http.json(400, { error: 'bad_pin', message: 'Use a 4-digit PIN.' });
+      if (!http.validPin(pin)) return http.json(400, { error: 'bad_pin', message: 'Use 3 to 8 digits.' });
       const auth = await http.store.getRecord('auth');
       const next = {
         pinHash: http.shared.hashPassword(pin),

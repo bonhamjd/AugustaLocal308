@@ -356,7 +356,7 @@
     b.onclick = function () {
       var pin = document.getElementById('pin');
       if (k === '⌫') pin.value = pin.value.slice(0, -1);
-      else if (pin.value.length < 4) pin.value += k;
+      else if (pin.value.length < 8) pin.value += k;
     };
     keys.appendChild(b);
   });

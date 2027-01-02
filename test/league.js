@@ -192,6 +192,15 @@ async function run() {
   console.log('\nleague API locks');
   store.resetMemory();
   const handlers = await loadHandlers();
+  await check('PINs from 3 to 8 digits are accepted', () => {
+    const http = require('../netlify/functions/_league-http');
+    assert.strictEqual(http.validPin('417'), true);
+    assert.strictEqual(http.validPin('2468'), true);
+    assert.strictEqual(http.validPin('12345678'), true);
+    assert.strictEqual(http.validPin('12'), false);
+    assert.strictEqual(http.validPin('123456789'), false);
+    assert.strictEqual(http.validPin('12a4'), false);
+  });
   await check('the schedule is visible before the PIN', async () => {
     const d = await read(await handlers.leagueFn(req('/api/league')));
     assert.strictEqual(d._status, 200);

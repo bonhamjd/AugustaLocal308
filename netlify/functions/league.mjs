@@ -110,7 +110,7 @@ export default async (req) => {
       }
       const pin = String(body.pin || '');
       const auth = await http.store.getRecord('auth');
-      if (!auth || !auth.data || !http.shared.verifyPassword(pin, auth.data.pinHash)) {
+      if (!http.validPin(pin) || !auth || !auth.data || !http.shared.verifyPassword(pin, auth.data.pinHash)) {
         await http.notePinFail(ip);
         return http.json(401, { error: 'bad_pin', message: 'That PIN did not match.' });
       }
