@@ -61,6 +61,13 @@ async function read(res) {
 async function run() {
   console.log('\nleague schedule');
   const session = league.seedSession();
+  await check('18 Hole tee is the confirmed tee nearest 6,000 yards', () => {
+    const view = league.publicSession(session, league.COURSES, new Date('2027-01-05T18:00:00Z'), false);
+    assert.strictEqual(view.weeks[0].tee18.name, 'White');
+    assert.strictEqual(view.weeks[0].tee18.yards, 6026);
+    assert.strictEqual(session.teams.length, 5);
+    assert.ok(!session.teams.some(function (t) { return t.flightId === '9'; }));
+  });
   await check('week 1 is Whistler Nicklaus North', () => {
     assert.strictEqual(session.weeks[0].courseId, 'whistler');
     assert.strictEqual(league.COURSES[0].name, 'Whistler Nicklaus North');
@@ -75,14 +82,9 @@ async function run() {
     const pairs = m.filter((x) => x.teamB).map((x) => [x.teamA, x.teamB].sort().join('|')).sort();
     assert.deepStrictEqual(pairs, ['erik-brandon|shane-todd', 'isaak-levi|ryan-dean']);
   });
-  await check('9 Hole week 1 matches the published pairings', () => {
-    const m = session.matches.filter((x) => x.flightId === '9' && x.week === 1);
-    const bye = m.find((x) => !x.teamB);
-    assert.strictEqual(bye.teamA, 'bailey-britney');
-  });
   await check('every team appears once each week, including byes', () => {
     session.weeks.forEach((w) => {
-      ['18', '9'].forEach((fid) => {
+      ['18'].forEach((fid) => {
         const ids = session.teams.filter((t) => t.flightId === fid).map((t) => t.id).sort();
         const seen = [];
         session.matches.filter((m) => m.week === w.number && m.flightId === fid).forEach((m) => {
@@ -177,8 +179,7 @@ async function run() {
     assert.strictEqual(JSON.stringify(s.matches.filter((m) => m.flightId === '18' && m.week < 5)), before);
     const week5 = s.matches.filter((m) => m.week === 5 && m.flightId === '18');
     assert.ok(week5.every((m) => m.teamB), 'bye remained after the flight became even');
-    const nine = s.matches.filter((m) => m.flightId === '9' && m.week === 5);
-    assert.ok(nine.some((m) => !m.teamB), '9 Hole schedule changed');
+    assert.ok(!s.matches.some((m) => m.flightId === '9'), 'a 9 Hole match remained');
   });
   await check('a week that already has a card is left alone', () => {
     const s = league.seedSession();
@@ -201,11 +202,16 @@ async function run() {
     assert.strictEqual(http.validPin('123456789'), false);
     assert.strictEqual(http.validPin('12a4'), false);
   });
-  await check('the schedule is visible before the PIN', async () => {
+  await check('the public course list is visible before the PIN', async () => {
     const d = await read(await handlers.leagueFn(req('/api/league')));
     assert.strictEqual(d._status, 200);
-    assert.ok(d.teams && d.teams.length >= 8);
+    assert.strictEqual(d.public, true);
     assert.strictEqual(d.pinOk, false);
+    assert.strictEqual(d.teams, undefined);
+    assert.strictEqual(d.cards, undefined);
+    assert.strictEqual(d.standings, undefined);
+    assert.strictEqual(d.weeks[0].courseName, 'Whistler Nicklaus North');
+    assert.strictEqual(d.weeks[0].tee.name, 'White');
   });
   await check('saving a score still requires the PIN', async () => {
     const d = await read(await handlers.leagueFn(req('/api/league', {
@@ -304,14 +310,12 @@ async function run() {
     })));
     assert.strictEqual(d._status, 403);
   });
-  await check('9 Hole cards cannot complete until that week has a par', async () => {
-    const d = await read(await handlers.leagueFn(req('/api/league', {
-      method: 'POST',
-      headers: { cookie: leagueCookie },
-      body: { action: 'complete', teamId: 'cece-sally', week: 1, gross: 36, version: 0 },
-    })));
-    assert.strictEqual(d._status, 400);
-    assert.strictEqual(d.error, 'par_missing');
+  await check('members data stays hidden until the PIN', async () => {
+    const d = await read(await handlers.leagueFn(req('/api/league')));
+    assert.strictEqual(d.matches, undefined);
+    const open = await read(await handlers.leagueFn(req('/api/league', { headers: { cookie: leagueCookie } })));
+    assert.ok(open.teams && open.teams.length === 5);
+    assert.ok(open.matches && open.matches.length > 0);
   });
   await check('admin can clear preview scores', async () => {
     const adminCookie = cookieFor('bonham.jd@gmail.com');

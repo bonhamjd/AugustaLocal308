@@ -12,12 +12,25 @@ function inMemory() {
   return process.env.AL308_MEMORY_STORE === '1';
 }
 
+let requestHost = '';
+
+function noteRequest(req) {
+  try {
+    requestHost = new URL(req.url).hostname;
+  } catch (e) {
+    requestHost = '';
+  }
+}
+
 function contextName() {
   return process.env.CONTEXT || process.env.NETLIFY_CONTEXT || 'dev';
 }
 
 function isProduction() {
-  return contextName() === 'production';
+  if (contextName() === 'production') return true;
+  return requestHost === 'augustalocal308.com' ||
+    requestHost === 'www.augustalocal308.com' ||
+    requestHost === 'augustalocal308.netlify.app';
 }
 
 function isPreview() {
@@ -92,6 +105,7 @@ function resetMemory() {
 
 module.exports = {
   inMemory,
+  noteRequest,
   isProduction,
   isPreview,
   storeName,

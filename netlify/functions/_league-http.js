@@ -198,6 +198,13 @@ async function loadSession(id) {
   const sessionId = id || indexRec.data.activeSessionId;
   const rec = await store.getRecord('session/' + sessionId);
   if (!rec) return null;
+  if (league.dropNineFlight(rec.data)) {
+    const saved = await saveSession(sessionId, rec.data, rec.etag);
+    if (saved.modified) {
+      const again = await store.getRecord('session/' + sessionId);
+      if (again) return { index: indexRec.data, session: again.data, etag: again.etag, sessionId: sessionId };
+    }
+  }
   return { index: indexRec.data, session: rec.data, etag: rec.etag, sessionId: sessionId };
 }
 
@@ -277,6 +284,13 @@ async function leagueState(req, sessionId) {
   const cookie = readLeagueCookie(req);
   const admin = (await adminSession(req)) || (await previewAdminSession(req));
   const pinOk = !!(cookie && auth && auth.data && cookie.pinVersion === auth.data.pinVersion);
+  if (!pinOk && !admin) {
+    const open = league.publicCourseList(loaded.session, catalogCourses(catalog));
+    open.public = true;
+    open.pinOk = false;
+    open.needsPin = false;
+    return json(200, open);
+  }
   const view = league.publicSession(loaded.session, catalogCourses(catalog), new Date(), store.isPreview());
   view.needsPin = false;
   view.pinOk = pinOk || !!admin;

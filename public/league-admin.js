@@ -82,8 +82,8 @@
 
   function teamsHtml() {
     var html = '<h1>Teams</h1>';
-    ['18', '9'].forEach(function (fid) {
-      html += '<h2 style="margin-top:16px">' + (fid === '18' ? '18 Hole' : '9 Hole') + '</h2>';
+    ['18'].forEach(function (fid) {
+      html += '<h2 style="margin-top:16px">Teams</h2>';
       data.teams.filter(function (t) { return t.flightId === fid; }).forEach(function (t) {
         html += '<div class="rowline"><div><div>' + esc(t.name) + '</div><div class="muted">' + (t.active === false ? 'Inactive' : 'HCP ' + (t.startingHandicap == null ? 'auto' : t.startingHandicap)) + '</div></div>';
         html += '<button class="btn-ghost" data-edit="' + esc(t.id) + '">Edit</button></div>';
@@ -91,7 +91,7 @@
     });
     html += '<h2 style="margin-top:22px">Add team</h2><div class="stack">';
     html += '<input class="field" id="p1" placeholder="Player 1"><input class="field" id="p2" placeholder="Player 2">';
-    html += '<select class="field" id="flight"><option value="18">18 Hole</option><option value="9">9 Hole</option></select>';
+    html += '<input type="hidden" id="flight" value="18">';
     html += '<select class="field" id="start">';
     data.weeks.forEach(function (w) { html += '<option value="' + w.number + '">Week ' + w.number + '</option>'; });
     html += '</select><button class="btn-ghost" id="preview-team">Preview schedule</button><div id="preview-out"></div>';
@@ -105,10 +105,13 @@
     data.weeks.forEach(function (w) {
       var c = w.course || {};
       html += '<div class="panel"><strong>Week ' + w.number + '</strong><p class="meta">' + esc(c.name || '') + '</p>';
-      html += '<label class="label">9-hole par</label><input class="field" data-nine="' + w.number + '" inputmode="numeric" value="' + (c.nine && c.nine.par != null ? esc(c.nine.par) : '') + '">';
-      html += '<div class="btn-row"><button class="btn-ghost" data-save-nine="' + w.number + '">Save par</button></div>';
+      var tee = w.tee18 || {};
+      html += '<label class="label">Tee</label>';
+      html += '<input class="field" data-tee-name="' + w.number + '" value="' + esc(tee.name || '') + '" placeholder="Tee">';
+      html += '<input class="field" data-tee-yards="' + w.number + '" inputmode="numeric" value="' + (tee.yards == null ? '' : esc(tee.yards)) + '" placeholder="Yards">';
+      html += '<div class="btn-row"><button class="btn-ghost" data-save-tee="' + w.number + '">Save tee</button></div>';
       data.matches.filter(function (m) { return m.week === w.number; }).forEach(function (m) {
-        html += '<p class="meta">' + esc(m.flightId === '18' ? '18' : '9') + ' · ' + esc(teamName(m.teamA)) + (m.teamB ? ' vs. ' + esc(teamName(m.teamB)) : ' bye') + '</p>';
+        html += '<p class="meta">' + esc(teamName(m.teamA)) + (m.teamB ? ' vs. ' + esc(teamName(m.teamB)) : ' bye') + '</p>';
       });
       html += '</div>';
     });
@@ -188,6 +191,18 @@
       hmode.value = data.handicapMode || 'first2';
       hmode.onchange = function () { post({ action: 'set-handicap-mode', mode: hmode.value }); };
     }
+    document.querySelectorAll('[data-save-tee]').forEach(function (btn) {
+      btn.onclick = function () {
+        var week = btn.getAttribute('data-save-tee');
+        post({
+          action: 'set-week-tee',
+          week: Number(week),
+          flightId: '18',
+          tee: document.querySelector('[data-tee-name="' + week + '"]').value,
+          yards: document.querySelector('[data-tee-yards="' + week + '"]').value,
+        });
+      };
+    });
     document.querySelectorAll('[data-save-nine]').forEach(function (btn) {
       btn.onclick = function () {
         var week = Number(btn.getAttribute('data-save-nine'));

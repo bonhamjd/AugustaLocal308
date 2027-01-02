@@ -39,6 +39,7 @@ h2{font-size:22px;font-weight:650;letter-spacing:-0.02em;margin:0}
 .brand span{font-size:15px;font-weight:700;letter-spacing:0.04em;white-space:nowrap}
 .session{margin-left:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 10px;font-size:15px}
 .toolbar{display:flex;gap:8px;align-items:center;padding:0 0 12px}
+.toolbar .btn{flex:1}
 .flights{display:flex;gap:8px;flex:1}
 .flight{flex:1;min-height:var(--tap);border:1px solid var(--line);background:var(--panel);color:var(--ink-2);border-radius:8px;font-size:16px;font-weight:600;cursor:pointer}
 .flight[aria-pressed="true"]{border-color:var(--green);background:var(--green);color:#f4f7f5}
@@ -46,7 +47,16 @@ h2{font-size:22px;font-weight:650;letter-spacing:-0.02em;margin:0}
 .panel,.week-block,.match,.sheet-card{background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow)}
 .panel{padding:16px;margin-top:12px}
 .kicker{font-size:15px;color:var(--ink-2);margin:16px 0 6px}
-.course{font-size:22px;font-weight:650;margin:0 0 6px}
+.course,.course-title{font-size:26px;font-weight:700;letter-spacing:-0.02em;margin:0 0 4px;line-height:1.15}
+.tee{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:15px;color:var(--ink)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;border:1px solid #8b939c;background:#c5ccd3;flex:0 0 auto}
+.dot.white{background:#f4f6f8;border-color:#f4f6f8}
+.dot.yellow{background:#d7b84a;border-color:#d7b84a}
+.dot.green{background:#3e8f62;border-color:#3e8f62}
+.dot.blue{background:#4d7fb5;border-color:#4d7fb5}
+.dot.black{background:#111417;border-color:#8b939c}
+.dot.red{background:#b55248;border-color:#b55248}
+.dot.gold{background:#c6a15a;border-color:#c6a15a}
 .meta{color:var(--ink-2);font-size:15px;margin:0 0 8px}
 .week-block{padding:14px 14px 8px;margin:12px 0}
 .week-block.current{border-color:#3d5c4c;background:var(--green-soft)}

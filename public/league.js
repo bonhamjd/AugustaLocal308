@@ -3,8 +3,8 @@
 
   var state = {
     data: null,
-    flight: localStorage.getItem('al308_flight') || '18',
-    view: 'schedule',
+    flight: '18',
+    view: 'public',
     teamId: null,
     openMatch: null,
     pendingMatch: null,
@@ -42,7 +42,7 @@
     return state.data.cards[teamId + ':' + week] || null;
   }
   function flight() {
-    return state.data.flights.find(function (f) { return f.id === state.flight; });
+    return (state.data.flights || []).find(function (f) { return f.id === '18'; }) || { name: '18 Hole', gimmeFeet: 6 };
   }
   function roundOf(teamId, week) {
     var row = state.data.standings[state.flight].rows.find(function (r) { return r.teamId === teamId; });
@@ -94,10 +94,25 @@
   }
 
   function markFlights() {
-    document.querySelectorAll('[data-flight]').forEach(function (btn) {
-      btn.setAttribute('aria-pressed', btn.getAttribute('data-flight') === state.flight ? 'true' : 'false');
-    });
+    var members = !!(state.data && state.data.pinOk);
+    document.getElementById('members-btn').hidden = members;
+    document.getElementById('results-btn').hidden = !members;
     document.getElementById('results-btn').textContent = state.view === 'results' ? 'Schedule' : 'Results';
+  }
+
+  function renderPublic() {
+    var html = '<h1>Winter League</h1>';
+    html += '<p class="meta">Jan 4 to Mar 28, 2027. Weekly windows run Monday to Sunday.</p>';
+    html += '<p class="meta">2-man scramble. Fixed partners. Play on your own time.</p>';
+    state.data.weeks.forEach(function (w) {
+      html += '<section class="week-block">';
+      html += '<p class="kicker">Week ' + w.number + '</p>';
+      html += '<h2 class="course-title">' + esc(w.courseName || (w.course && w.course.name) || '') + '</h2>';
+      html += '<p class="meta">' + esc(fmtDate(w.startDate) + ' to ' + fmtDate(w.endDate)) + '</p>';
+      html += teeLine(w);
+      html += '</section>';
+    });
+    app.innerHTML = html;
   }
 
   function teamLine(teamId, week, match) {
@@ -141,6 +156,14 @@
     return html;
   }
 
+  function teeLine(week) {
+    var tee = week.tee || week.tee18;
+    if (!tee || (!tee.name && tee.yards == null)) return '<p class="tee muted">Tee not set</p>';
+    var color = String(tee.name || '').toLowerCase().split(/[^a-z]+/)[0];
+    var yards = tee.yards == null ? '' : ' · ' + Number(tee.yards).toLocaleString('en-US') + ' yds';
+    return '<p class="tee"><span class="dot ' + esc(color) + '"></span> ' + esc(tee.name || 'Tee') + yards + '</p>';
+  }
+
   function matchBlock(match, week) {
     var html = '<div class="match">';
     html += teamLine(match.teamA, week, match);
@@ -168,9 +191,10 @@
   function openWeek(w, label) {
     var current = weekByDate() === w.number;
     var html = '<section class="week-block' + (current ? ' current' : '') + '">';
-    html += '<p class="kicker">' + esc(label) + '</p>';
-    html += '<h2>Week ' + w.number + '</h2>';
-    html += '<p class="meta">' + esc(fmtDate(w.startDate) + ' to ' + fmtDate(w.endDate)) + ' · ' + esc((w.course && w.course.name) || '') + '</p>';
+    html += '<p class="kicker">' + esc(label) + ' · Week ' + w.number + '</p>';
+    html += '<h2 class="course-title">' + esc((w.course && w.course.name) || '') + '</h2>';
+    html += '<p class="meta">' + esc(fmtDate(w.startDate) + ' to ' + fmtDate(w.endDate)) + '</p>';
+    html += teeLine(w);
     html += weekMatches(w.number);
     html += '</section>';
     return html;
@@ -199,7 +223,8 @@
       html += '<div class="played"><h2>Played</h2>';
       played.forEach(function (w) {
         html += '<details class="week"><summary><span>Week ' + w.number + (dated === w.number ? ' · This week' : '') + '</span><span class="when">' + esc(fmtDate(w.startDate) + ' to ' + fmtDate(w.endDate)) + '</span></summary>';
-        html += '<p class="meta">' + esc((w.course && w.course.name) || '') + '</p>';
+        html += '<p class="course-title">' + esc((w.course && w.course.name) || '') + '</p>';
+        html += teeLine(w);
         html += weekMatches(w.number);
         html += '</details>';
       });
@@ -331,14 +356,17 @@
   function render() {
     if (!state.data) return;
     markFlights();
-    if (state.view === 'results') renderResults();
+    if (!state.data.pinOk) renderPublic();
+    else if (state.view === 'results') renderResults();
     else renderSchedule();
   }
 
   function load() {
     return api('/api/league').then(function (d) {
-      if (d._status !== 200 || !d.teams) throw new Error('unavailable');
+      if (d._status !== 200 || !d.weeks) throw new Error('unavailable');
       state.data = d;
+      if (d.pinOk && state.view === 'public') state.view = 'schedule';
+      if (!d.pinOk) state.view = 'public';
       var sel = document.getElementById('session');
       sel.innerHTML = '<option>' + esc(d.name) + '</option>';
       render();
@@ -386,14 +414,17 @@
     document.getElementById('pin-sheet').close();
   };
 
-  document.querySelectorAll('[data-flight]').forEach(function (btn) {
-    btn.onclick = function () {
-      state.flight = btn.getAttribute('data-flight');
-      localStorage.setItem('al308_flight', state.flight);
-      state.openMatch = null;
+  document.getElementById('members-btn').onclick = function () {
+    if (state.data && state.data.pinOk) {
+      state.view = 'schedule';
       render();
-    };
-  });
+      return;
+    }
+    state.pendingMatch = null;
+    document.getElementById('pin').value = '';
+    document.getElementById('pin-err').hidden = true;
+    document.getElementById('pin-sheet').showModal();
+  };
   document.getElementById('results-btn').onclick = function () {
     state.view = state.view === 'results' ? 'schedule' : 'results';
     state.teamId = null;

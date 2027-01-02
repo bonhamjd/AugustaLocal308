@@ -24,6 +24,7 @@ function cleanName(s) {
 
 export default async (req) => {
   try {
+    http.store.noteRequest(req);
     if (!http.originOk(req)) return http.json(403, { error: 'origin' });
     if (!http.shared.ENV.sessionSecret()) return http.json(503, { error: 'unavailable' });
     await http.ensureSeed();
@@ -225,6 +226,25 @@ export default async (req) => {
       });
       if (wrote.error) return wrote.error;
       return http.json(200, { ok: true, team: wrote.result.team });
+    }
+
+    if (body.action === 'set-week-tee') {
+      const week = Number(body.week);
+      const flightId = body.flightId === '9' ? '9' : '18';
+      const wrote = await http.withSessionWrite(sessionId, async (session) => {
+        const row = session.weeks.find((w) => w.number === week);
+        if (!row) return { error: http.json(404, { error: 'no_week' }) };
+        row.tees = row.tees || {};
+        const before = row.tees[flightId] || null;
+        row.tees[flightId] = {
+          name: String(body.tee || '').trim().slice(0, 20),
+          yards: body.yards === '' || body.yards == null ? null : Number(body.yards),
+        };
+        http.audit(session, 'admin', 'set-week-tee', 'week-' + week + '-' + flightId, before, row.tees[flightId]);
+        return { ok: true };
+      });
+      if (wrote.error) return wrote.error;
+      return http.json(200, { ok: true });
     }
 
     if (body.action === 'set-nine-par' || body.action === 'edit-course') {
