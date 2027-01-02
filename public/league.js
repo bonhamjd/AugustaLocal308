@@ -1,9 +1,15 @@
 (function () {
   'use strict';
 
-  var state = { data: null, flight: localStorage.getItem('al308_flight') || '18', tab: 'week', teamId: null };
+  var state = {
+    data: null,
+    flight: localStorage.getItem('al308_flight') || '18',
+    view: 'schedule',
+    teamId: null,
+    openMatch: null,
+    pendingMatch: null,
+  };
   var app = document.getElementById('main');
-  var gate = document.getElementById('gate');
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -15,6 +21,11 @@
     var v = Number(n);
     var s = (Math.round(v * 10) / 10).toFixed(Math.abs(v % 1) < 0.001 ? 0 : 1);
     return (v > 0 ? '+' : '') + s;
+  }
+  function fmtNet(n) {
+    if (n == null) return '—';
+    var v = Math.round(Number(n) * 10) / 10;
+    return String(v);
   }
   function fmtDate(iso) {
     var d = new Date(iso + 'T12:00:00');
@@ -30,17 +41,12 @@
   function card(teamId, week) {
     return state.data.cards[teamId + ':' + week] || null;
   }
-  function weekInfo(n) {
-    return state.data.weeks.find(function (w) { return w.number === n; });
-  }
   function flight() {
     return state.data.flights.find(function (f) { return f.id === state.flight; });
   }
-  function hcp(teamId, week) {
-    var rows = state.data.standings[state.flight].rows;
-    var row = rows.find(function (r) { return r.teamId === teamId; });
-    if (week && week <= 2) return null;
-    return row ? row.handicap : null;
+  function roundOf(teamId, week) {
+    var row = state.data.standings[state.flight].rows.find(function (r) { return r.teamId === teamId; });
+    return row && row.rounds.find(function (x) { return x.week === week; });
   }
   function chicagoToday() {
     return new Intl.DateTimeFormat('en-CA', {
@@ -69,105 +75,92 @@
       return c && c.status === 'complete';
     });
   }
+  function canEnter(week) {
+    if (state.data.admin) return true;
+    if (state.data.preview && !state.data.seasonStarted) return week === 1;
+    return !!state.data.entryOpen && week === state.data.currentWeek;
+  }
   function chip(kind, label) {
     return '<span class="chip ' + kind + '">' + esc(label) + '</span>';
   }
-  function matchChips(match, week) {
+  function resultChip(match, week) {
     if (!match.teamB) return '';
-    var a = card(match.teamA, week);
-    var b = card(match.teamB, week);
-    if (!a || !b || a.status !== 'complete' || b.status !== 'complete') return '';
-    var rowA = state.data.standings[state.flight].rows.find(function (r) { return r.teamId === match.teamA; });
-    var roundA = rowA && rowA.rounds.find(function (x) { return x.week === week; });
-    var rowB = state.data.standings[state.flight].rows.find(function (r) { return r.teamId === match.teamB; });
-    var roundB = rowB && rowB.rounds.find(function (x) { return x.week === week; });
-    if (!roundA || !roundB) return '';
-    if (roundA.net < roundB.net) return chip('win', team(match.teamA).name);
-    if (roundB.net < roundA.net) return chip('win', team(match.teamB).name);
+    var a = roundOf(match.teamA, week);
+    var b = roundOf(match.teamB, week);
+    if (!a || !b) return '';
+    if (a.net < b.net) return chip('win', 'Win');
+    if (b.net < a.net) return chip('loss', 'Loss');
     return chip('tie', 'Tie');
   }
 
-  function setChrome(on) {
-    document.getElementById('flights').hidden = !on;
-    document.getElementById('tabs').hidden = !on;
-    document.getElementById('bottom').hidden = !on;
-    document.getElementById('foot').hidden = !on;
-    document.getElementById('session').hidden = !on;
-    gate.hidden = on;
-    app.hidden = !on;
-  }
-
-  function markTabs() {
-    document.querySelectorAll('[data-tab]').forEach(function (btn) {
-      if (btn.getAttribute('data-tab') === state.tab) btn.setAttribute('aria-current', 'page');
-      else btn.removeAttribute('aria-current');
-    });
+  function markFlights() {
     document.querySelectorAll('[data-flight]').forEach(function (btn) {
       btn.setAttribute('aria-pressed', btn.getAttribute('data-flight') === state.flight ? 'true' : 'false');
     });
+    document.getElementById('results-btn').textContent = state.view === 'results' ? 'Schedule' : 'Results';
   }
 
-  function scoreLabel(c, open) {
-    if (c && c.status === 'complete') return '<span class="score">' + esc(c.gross) + '</span>';
-    if (c && c.status === 'draft') return '<span class="wait">Draft ' + esc(c.gross) + '</span>';
-    if (c && c.status === 'unlocked') return '<span class="wait">Unlocked</span>';
-    if (!open) return '<span class="wait">—</span>';
-    return '<span class="enter">Enter</span>';
-  }
-
-  function renderWeek() {
-    var n = state.data.currentWeek;
-    var w = weekInfo(n);
-    var course = w.course || {};
-    var f = flight();
-    var nine = f.holes === 9;
-    var tee = nine ? ((course.nine && course.nine.tee) || 'Front 9') : (course.tee + ' tees');
-    var yards = nine ? (course.nine && course.nine.yards) : course.yards;
-    var par = nine ? (course.nine && course.nine.par) : course.par;
-    var dated = weekByDate();
-    var html = '<div class="week-block current">';
-    html += '<p class="kicker">' + (dated === n ? 'This week' : 'Next') + ' · Week ' + n + (n <= 2 ? ' · Handicap week' : '') + '</p>';
-    html += '<h1>' + esc(fmtDate(w.startDate) + ' to ' + fmtDate(w.endDate)) + '</h1>';
-    html += '<p class="course">' + esc(course.name || '') + '</p>';
-    html += '<p class="meta">' + esc(tee) + (yards ? ' · ' + yards + ' yds' : '') + (par ? ' · Par ' + par : ' · Par not set') + ' · ' + f.gimmeFeet + ' ft gimmes</p>';
-    if (!state.data.seasonStarted && !state.data.preview) html += '<p class="meta">Entry opens Jan 4.</p>';
-    if (state.data.preview && !state.data.seasonStarted) html += '<p class="meta">Preview entry is open.</p>';
-
-    var matches = state.data.matches.filter(function (m) { return m.week === n && m.flightId === state.flight; });
-    matches.forEach(function (m) {
-      var a = team(m.teamA);
-      var b = m.teamB ? team(m.teamB) : null;
-      var ca = card(m.teamA, n);
-      var cb = m.teamB ? card(m.teamB, n) : null;
-      html += '<div class="match">';
-      if (!b) {
-        html += '<a href="#enter/' + esc(m.teamA) + '" style="text-decoration:none;color:inherit">';
-        html += '<div class="side"><span class="name">Bye: ' + esc(a.name) + '</span>' + scoreLabel(ca, state.data.entryOpen) + '</div>';
-        html += '</a>';
-      } else {
-        html += '<a href="#enter/' + esc(m.teamA) + '/' + esc(m.teamB) + '" style="text-decoration:none;color:inherit">';
-        html += '<div class="side"><span class="name">' + esc(a.name) + '</span>' + scoreLabel(ca, state.data.entryOpen) + '</div>';
-        html += '<div class="side"><span class="name">' + esc(b.name) + '</span>' + scoreLabel(cb, state.data.entryOpen) + '</div>';
-        html += '</a>';
-        var chips = matchChips(m, n);
-        html += '<div class="result">' + (chips || '<span class="wait">Waiting</span>') + '</div>';
-      }
-      html += '</div>';
-    });
+  function teamLine(teamId, week, match) {
+    var t = team(teamId);
+    var c = card(teamId, week);
+    var round = roundOf(teamId, week);
+    var posted = c && c.status === 'complete' && round;
+    var nums = posted
+      ? ('Gross ' + round.gross + ' · Net ' + fmtNet(round.net))
+      : (c && c.status === 'draft' ? 'Draft ' + c.gross : 'Not played');
+    var html = '<div class="teamrow">';
+    html += '<button type="button" class="name" data-open="' + esc(match.id) + '">' + esc(t.name) + '</button>';
+    html += '<span class="nums">' + esc(nums) + '</span>';
     html += '</div>';
-    app.innerHTML = html;
+    return html;
   }
 
-  function matchLines(week) {
+  function scorePanel(match, week) {
+    if (state.openMatch !== match.id) return '';
+    var ids = match.teamB ? [match.teamA, match.teamB] : [match.teamA];
+    var html = '<div class="scorepanel">';
+    ids.forEach(function (id) {
+      var t = team(id);
+      var c = card(id, week);
+      var locked = c && c.status === 'complete';
+      html += '<div class="panel"><div class="teamrow"><span>' + esc(t.name) + '</span><span class="muted">HCP ' + fmtH(roundOf(id, week) ? roundOf(id, week).handicap : null) + '</span></div>';
+      if (locked) {
+        html += '<p class="nums" style="text-align:left">Gross ' + esc(c.gross) + ' · Locked</p>';
+        if (state.data.admin) html += '<div class="btn-row"><button class="btn-ghost" type="button" data-unlock="' + esc(id) + '" data-week="' + week + '">Unlock</button></div>';
+      } else if (canEnter(week) || state.data.admin) {
+        html += '<label class="label" for="g-' + esc(id) + '">Score</label>';
+        html += '<input class="field" id="g-' + esc(id) + '" inputmode="numeric" value="' + (c ? esc(c.gross) : '') + '">';
+        html += '<div class="btn-row"><button class="btn-ghost" type="button" data-save="' + esc(id) + '" data-week="' + week + '">Save</button>';
+        html += '<button class="btn" type="button" data-complete="' + esc(id) + '" data-week="' + week + '">Complete</button></div>';
+      } else {
+        html += '<p class="meta">Entry is closed.</p>';
+      }
+      html += '<p class="err hidden" id="e-' + esc(id) + '"></p></div>';
+    });
+    html += '<button class="btn-ghost" type="button" id="close-panel">Close</button></div>';
+    return html;
+  }
+
+  function matchBlock(match, week) {
+    var html = '<div class="match">';
+    html += teamLine(match.teamA, week, match);
+    if (match.teamB) html += teamLine(match.teamB, week, match);
+    else html += '<div class="meta">Bye</div>';
+    var chipHtml = resultChip(match, week);
+    html += '<div class="scoreline"><span>' + (chipHtml || '') + '</span>';
+    if (canEnter(week) || state.data.admin) {
+      html += '<button type="button" class="enter-btn" data-open="' + esc(match.id) + '">Enter scores</button>';
+    }
+    html += '</div>';
+    html += scorePanel(match, week);
+    html += '</div>';
+    return html;
+  }
+
+  function weekMatches(week) {
     var html = '';
     state.data.matches.filter(function (m) { return m.week === week && m.flightId === state.flight; }).forEach(function (m) {
-      var a = team(m.teamA);
-      html += '<div class="pair">';
-      if (!m.teamB) html += 'Bye: ' + esc(a.name);
-      else html += esc(a.name) + ' vs. ' + esc(team(m.teamB).name);
-      var chips = matchChips(m, week);
-      if (chips) html += ' ' + chips;
-      html += '</div>';
+      html += matchBlock(m, week);
     });
     return html;
   }
@@ -178,7 +171,7 @@
     html += '<p class="kicker">' + esc(label) + '</p>';
     html += '<h2>Week ' + w.number + '</h2>';
     html += '<p class="meta">' + esc(fmtDate(w.startDate) + ' to ' + fmtDate(w.endDate)) + ' · ' + esc((w.course && w.course.name) || '') + '</p>';
-    html += matchLines(w.number);
+    html += weekMatches(w.number);
     html += '</section>';
     return html;
   }
@@ -197,6 +190,7 @@
       return a.number - b.number;
     });
     var html = '<h1>Schedule</h1>';
+    if (state.data.preview && !state.data.seasonStarted) html += '<p class="meta">Preview entry is open.</p>';
     openWeeks.forEach(function (w) {
       var label = dated === w.number ? 'This week' : (dated == null && w.number === openWeeks[0].number ? 'Next' : 'Upcoming');
       html += openWeek(w, label);
@@ -206,18 +200,20 @@
       played.forEach(function (w) {
         html += '<details class="week"><summary><span>Week ' + w.number + (dated === w.number ? ' · This week' : '') + '</span><span class="when">' + esc(fmtDate(w.startDate) + ' to ' + fmtDate(w.endDate)) + '</span></summary>';
         html += '<p class="meta">' + esc((w.course && w.course.name) || '') + '</p>';
-        html += matchLines(w.number);
+        html += weekMatches(w.number);
         html += '</details>';
       });
       html += '</div>';
     }
     app.innerHTML = html;
+    wireSchedule();
   }
 
-  function renderStandings() {
-    var table = state.data.standings[state.flight];
+  function renderResults() {
     if (state.teamId) return renderTeam(state.teamId);
-    var html = '<h1>Standings</h1><p class="meta">' + esc(flight().name) + '</p>';
+    var table = state.data.standings[state.flight];
+    var html = '<p><button class="btn-ghost" type="button" id="back-schedule">Back</button></p>';
+    html += '<h1>Results</h1><p class="meta">' + esc(flight().name) + '</p>';
     if (table.winner) html += '<p class="course">' + esc(table.winner) + '</p>';
     if (table.qualifying) {
       html += '<p class="meta">Handicap weeks. Ranks start in week 3.</p>';
@@ -239,113 +235,89 @@
       });
       html += '</tbody></table>';
     }
-    html += '<div class="btn-row"><button class="btn-ghost" type="button" id="toggle-grid">Weekly scores</button></div>';
-    html += '<div class="gridwrap hidden" id="grid"></div>';
     app.innerHTML = html;
-    document.getElementById('toggle-grid').onclick = function () {
-      var grid = document.getElementById('grid');
-      grid.classList.toggle('hidden');
-      if (!grid.classList.contains('hidden')) grid.innerHTML = weeklyGrid(table);
+    document.getElementById('back-schedule').onclick = function () {
+      state.view = 'schedule';
+      state.teamId = null;
+      render();
     };
-  }
-
-  function weeklyGrid(table) {
-    var html = '<table><thead><tr><th>Team</th>';
-    state.data.weeks.forEach(function (w) { html += '<th class="num">W' + w.number + '</th>'; });
-    html += '</tr></thead><tbody>';
-    table.rows.forEach(function (r) {
-      html += '<tr><td>' + esc(r.name) + '</td>';
-      state.data.weeks.forEach(function (w) {
-        var c = card(r.teamId, w.number);
-        var round = r.rounds.find(function (x) { return x.week === w.number; });
-        html += '<td class="num">' + (round ? round.gross + ' / ' + round.net : (c ? c.gross : '—')) + '</td>';
-      });
-      html += '</tr>';
-    });
-    return html + '</tbody></table>';
   }
 
   function renderTeam(teamId) {
     var row = state.data.standings[state.flight].rows.find(function (r) { return r.teamId === teamId; });
-    var html = '<p><button class="btn-ghost" type="button" id="back-standings">Back</button></p>';
+    var html = '<p><button class="btn-ghost" type="button" id="back-results">Back</button></p>';
     html += '<h1>' + esc(row.name) + '</h1>';
-    html += '<p class="meta">HCP ' + fmtH(row.handicap) + (row.settled ? ' · ' + row.ptsPerWeek.toFixed(2) + ' pts/week' : '') + '</p>';
-    html += '<table><thead><tr><th>Week</th><th>Course</th><th class="num">Gross</th><th class="num">Net</th></tr></thead><tbody>';
+    html += '<p class="meta">HCP ' + fmtH(row.handicap) + '</p>';
+    html += '<table><thead><tr><th>Week</th><th class="num">Gross</th><th class="num">Net</th></tr></thead><tbody>';
     state.data.weeks.forEach(function (w) {
       var round = row.rounds.find(function (x) { return x.week === w.number; });
-      html += '<tr><td>' + w.number + '</td><td>' + esc((w.course && w.course.name) || '') + '</td>';
-      html += '<td class="num">' + (round ? round.gross : '—') + '</td><td class="num">' + (round ? round.net : '—') + '</td></tr>';
+      html += '<tr><td>' + w.number + '</td><td class="num">' + (round ? round.gross : '—') + '</td><td class="num">' + (round ? fmtNet(round.net) : '—') + '</td></tr>';
     });
     html += '</tbody></table>';
     app.innerHTML = html;
-    document.getElementById('back-standings').onclick = function () { state.teamId = null; render(); };
+    document.getElementById('back-results').onclick = function () { state.teamId = null; render(); };
   }
 
-  function renderEnter(ids) {
-    var n = state.data.currentWeek;
-    var w = weekInfo(n);
-    var html = '<p><a href="#week">Back</a></p>';
-    html += '<p class="kicker">Week ' + n + ' · ' + esc(flight().name) + '</p>';
-    html += '<h1>' + esc((w.course && w.course.name) || '') + '</h1>';
-    ids.forEach(function (id) {
-      var t = team(id);
-      var c = card(id, n);
-      var locked = c && c.status === 'complete';
-      html += '<div class="panel"><div class="side"><span class="name">' + esc(t.name) + '</span><span class="muted">HCP ' + fmtH(hcp(id, n)) + '</span></div>';
-      if (locked) {
-        html += '<p class="score">' + esc(c.gross) + '</p><p class="meta">Locked</p>';
-        if (state.data.admin) {
-          html += '<div class="btn-row"><button class="btn-ghost" data-unlock="' + esc(id) + '">Unlock</button></div>';
-        }
-      } else {
-        html += '<label class="label" for="g-' + esc(id) + '">Score</label>';
-        html += '<input class="field" id="g-' + esc(id) + '" inputmode="numeric" value="' + (c ? esc(c.gross) : '') + '">';
-        html += '<div class="btn-row"><button class="btn-ghost" data-save="' + esc(id) + '">Save draft</button><button class="btn" data-complete="' + esc(id) + '">Complete</button></div>';
-      }
-      html += '<p class="err hidden" id="e-' + esc(id) + '"></p></div>';
+  function findMatch(id) {
+    return state.data.matches.find(function (m) { return m.id === id; });
+  }
+
+  function requestOpen(matchId) {
+    if (state.data.pinOk || state.data.admin) {
+      state.openMatch = matchId;
+      render();
+      return;
+    }
+    state.pendingMatch = matchId;
+    document.getElementById('pin').value = '';
+    document.getElementById('pin-err').hidden = true;
+    document.getElementById('pin-sheet').showModal();
+  }
+
+  function wireSchedule() {
+    app.querySelectorAll('[data-open]').forEach(function (btn) {
+      btn.onclick = function () { requestOpen(btn.getAttribute('data-open')); };
     });
-    app.innerHTML = html;
     app.querySelectorAll('[data-save]').forEach(function (btn) {
-      btn.onclick = function () { save(btn.getAttribute('data-save'), false); };
+      btn.onclick = function () { save(btn.getAttribute('data-save'), Number(btn.getAttribute('data-week')), false); };
     });
     app.querySelectorAll('[data-complete]').forEach(function (btn) {
-      btn.onclick = function () { confirmComplete(btn.getAttribute('data-complete')); };
+      btn.onclick = function () { confirmComplete(btn.getAttribute('data-complete'), Number(btn.getAttribute('data-week'))); };
     });
     app.querySelectorAll('[data-unlock]').forEach(function (btn) {
       btn.onclick = function () {
-        api('/api/league-admin', { method: 'POST', body: JSON.stringify({ action: 'unlock', teamId: btn.getAttribute('data-unlock'), week: n }) })
-          .then(load);
+        api('/api/league-admin', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'unlock', teamId: btn.getAttribute('data-unlock'), week: Number(btn.getAttribute('data-week')) }),
+        }).then(load);
       };
     });
+    var close = document.getElementById('close-panel');
+    if (close) close.onclick = function () { state.openMatch = null; render(); };
   }
 
-  function renderRules() {
-    app.innerHTML = '<h1>Rules</h1>' +
-      '<p class="meta">Two-person scramble. Play the week’s course any time Monday through Sunday.</p>' +
-      '<p class="meta">18 Hole: tees near 6,000 yards, 6 ft gimmes. 9 Hole: front 9, 16 ft gimmes.</p>' +
-      '<p class="meta">Weeks 1 and 2 set handicaps. From week 3, lower net wins. Mulligans only for machine glitches.</p>' +
-      '<p><a href="#week">Back</a></p>';
-  }
-
-  function confirmComplete(teamId) {
-    var n = state.data.currentWeek;
+  function confirmComplete(teamId, week) {
     var dialog = document.getElementById('confirm');
     document.getElementById('confirm-text').textContent = team(teamId).name + ' will lock after Complete.';
     dialog.showModal();
-    document.getElementById('confirm-yes').onclick = function () { dialog.close(); save(teamId, true); };
+    document.getElementById('confirm-yes').onclick = function () { dialog.close(); save(teamId, week, true); };
     document.getElementById('confirm-no').onclick = function () { dialog.close(); };
   }
 
-  function save(teamId, complete) {
-    var n = state.data.currentWeek;
+  function save(teamId, week, complete) {
     var input = document.getElementById('g-' + teamId);
     var err = document.getElementById('e-' + teamId);
     var gross = Number(input.value);
-    var c = card(teamId, n);
+    var c = card(teamId, week);
     api('/api/league', {
       method: 'POST',
-      body: JSON.stringify({ action: complete ? 'complete' : 'save', teamId: teamId, week: n, gross: gross, version: c ? c.version : 0 }),
+      body: JSON.stringify({ action: complete ? 'complete' : 'save', teamId: teamId, week: week, gross: gross, version: c ? c.version : 0 }),
     }).then(function (d) {
+      if (d._status === 401) {
+        state.data.pinOk = false;
+        requestOpen(state.openMatch);
+        return;
+      }
       if (d._status !== 200) {
         err.hidden = false;
         err.textContent = d.message || 'Could not save.';
@@ -357,45 +329,21 @@
   }
 
   function render() {
-    if (!state.data || state.data.needsPin) return;
-    markTabs();
-    var hash = location.hash.replace(/^#/, '') || 'week';
-    if (hash === 'rules') return renderRules();
-    if (hash.indexOf('enter/') === 0) {
-      state.tab = 'week';
-      markTabs();
-      return renderEnter(hash.split('/').slice(1));
-    }
-    if (hash.indexOf('team/') === 0) {
-      state.tab = 'standings';
-      state.teamId = hash.split('/')[1];
-      markTabs();
-      return renderStandings();
-    }
-    state.tab = hash === 'schedule' || hash === 'standings' ? hash : 'week';
-    state.teamId = null;
-    markTabs();
-    if (state.tab === 'schedule') renderSchedule();
-    else if (state.tab === 'standings') renderStandings();
-    else renderWeek();
+    if (!state.data) return;
+    markFlights();
+    if (state.view === 'results') renderResults();
+    else renderSchedule();
   }
 
   function load() {
     return api('/api/league').then(function (d) {
-      if (d.needsPin) {
-        state.data = null;
-        setChrome(false);
-        return;
-      }
+      if (d._status !== 200 || !d.teams) throw new Error('unavailable');
       state.data = d;
-      setChrome(true);
       var sel = document.getElementById('session');
       sel.innerHTML = '<option>' + esc(d.name) + '</option>';
       render();
     }).catch(function () {
-      gate.hidden = false;
-      document.getElementById('pin-err').hidden = false;
-      document.getElementById('pin-err').textContent = 'League is unavailable.';
+      app.innerHTML = '<p class="err">League is unavailable.</p>';
     });
   }
 
@@ -422,30 +370,42 @@
         document.getElementById('pin-err').textContent = d.message || 'That PIN did not match.';
         return;
       }
-      load();
+      document.getElementById('pin-sheet').close();
+      var matchId = state.pendingMatch;
+      state.pendingMatch = null;
+      load().then(function () {
+        if (matchId) {
+          state.openMatch = matchId;
+          render();
+        }
+      });
     });
+  };
+  document.getElementById('pin-cancel').onclick = function () {
+    state.pendingMatch = null;
+    document.getElementById('pin-sheet').close();
   };
 
   document.querySelectorAll('[data-flight]').forEach(function (btn) {
     btn.onclick = function () {
       state.flight = btn.getAttribute('data-flight');
       localStorage.setItem('al308_flight', state.flight);
+      state.openMatch = null;
       render();
     };
   });
-  document.querySelectorAll('[data-tab]').forEach(function (btn) {
-    btn.onclick = function () { location.hash = btn.getAttribute('data-tab'); };
-  });
-  document.getElementById('signout').onclick = function () {
-    api('/api/league', { method: 'POST', body: JSON.stringify({ action: 'logout' }) }).then(function () {
-      location.hash = '';
-      load();
-    });
+  document.getElementById('results-btn').onclick = function () {
+    state.view = state.view === 'results' ? 'schedule' : 'results';
+    state.teamId = null;
+    state.openMatch = null;
+    render();
   };
   app.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-team]');
-    if (btn) location.hash = 'team/' + btn.getAttribute('data-team');
+    if (btn) {
+      state.teamId = btn.getAttribute('data-team');
+      render();
+    }
   });
-  window.addEventListener('hashchange', render);
   load();
 })();

@@ -192,10 +192,18 @@ async function run() {
   console.log('\nleague API locks');
   store.resetMemory();
   const handlers = await loadHandlers();
-  await check('PIN is required before league data', async () => {
+  await check('the schedule is visible before the PIN', async () => {
     const d = await read(await handlers.leagueFn(req('/api/league')));
-    assert.strictEqual(d.needsPin, true);
-    assert.strictEqual(d.teams, undefined);
+    assert.strictEqual(d._status, 200);
+    assert.ok(d.teams && d.teams.length >= 8);
+    assert.strictEqual(d.pinOk, false);
+  });
+  await check('saving a score still requires the PIN', async () => {
+    const d = await read(await handlers.leagueFn(req('/api/league', {
+      method: 'POST',
+      body: { action: 'complete', teamId: 'bryan-jd', week: 1, gross: 70, version: 0 },
+    })));
+    assert.strictEqual(d._status, 401);
   });
   let leagueCookie = '';
   await check('the league PIN opens a signed cookie', async () => {

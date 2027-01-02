@@ -273,17 +273,11 @@ async function leagueState(req, sessionId) {
   const cookie = readLeagueCookie(req);
   const admin = (await adminSession(req)) || (await previewAdminSession(req));
   const pinOk = !!(cookie && auth && auth.data && cookie.pinVersion === auth.data.pinVersion);
-  if (!pinOk && !admin) {
-    return json(200, {
-      needsPin: true,
-      admin: false,
-      preview: store.isPreview(),
-    });
-  }
   const view = league.publicSession(loaded.session, catalogCourses(catalog), new Date(), store.isPreview());
   view.needsPin = false;
+  view.pinOk = pinOk || !!admin;
   view.admin = !!admin;
-  view.pinVersion = auth.data.pinVersion;
+  view.pinVersion = auth && auth.data ? auth.data.pinVersion : 0;
   if (admin) view.audit = loaded.session.audit || [];
   return json(200, view);
 }

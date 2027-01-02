@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Winter league · Augusta Local 308</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#f4f0e6">
+<meta name="theme-color" content="#23272c">
 <link rel="icon" href="/uploads/AL308%20Logo.webp" type="image/webp">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="/league.css">
@@ -18,48 +18,38 @@
         <img src="/uploads/AL308%20Logo.webp" alt="">
         <span>Augusta Local 308</span>
       </a>
-      <select class="session" id="session" aria-label="Session" hidden></select>
+      <select class="session" id="session" aria-label="Session"></select>
     </div>
-    <div class="flights" id="flights" hidden>
-      <button type="button" class="flight" data-flight="18" aria-pressed="true">18 Hole</button>
-      <button type="button" class="flight" data-flight="9" aria-pressed="false">9 Hole</button>
+    <div class="toolbar">
+      <div class="flights" id="flights">
+        <button type="button" class="flight" data-flight="18" aria-pressed="true">18 Hole</button>
+        <button type="button" class="flight" data-flight="9" aria-pressed="false">9 Hole</button>
+      </div>
+      <button type="button" class="results-btn" id="results-btn">Results</button>
     </div>
-    <nav class="tabs" id="tabs" hidden>
-      <button type="button" data-tab="week">This week</button>
-      <button type="button" data-tab="schedule">Schedule</button>
-      <button type="button" data-tab="standings">Standings</button>
-    </nav>
   </div>
 </header>
 
 <main class="wrap" id="app">
-  <section id="gate">
-    <p class="kicker" style="margin-top:28px">Winter league</p>
-    <h1>League PIN</h1>
-    <form id="pin-form" style="margin-top:18px">
-      <label class="label" for="pin">4 digits</label>
-      <input class="field pin" id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="4" pattern="[0-9]*">
-      <div class="keys" id="keys"></div>
-      <p class="err hidden" id="pin-err"></p>
-      <div class="btn-row">
-        <button class="btn" type="submit">Enter</button>
-      </div>
-    </form>
-    <p style="margin-top:22px"><a href="/league/admin">Admin login</a></p>
-  </section>
-  <section id="main" hidden></section>
-  <footer class="foot" id="foot" hidden>
-    <a href="#rules">Rules</a>
-    <button type="button" id="signout">Sign out</button>
+  <section id="main"></section>
+  <footer class="foot" id="foot">
     <a href="/league/admin">Admin</a>
   </footer>
 </main>
 
-<nav class="bottom" id="bottom" hidden>
-  <button type="button" data-tab="week">This week</button>
-  <button type="button" data-tab="schedule">Schedule</button>
-  <button type="button" data-tab="standings">Standings</button>
-</nav>
+<dialog class="sheet" id="pin-sheet">
+  <h1>League PIN</h1>
+  <form id="pin-form" style="margin-top:14px">
+    <label class="label" for="pin">4 digits</label>
+    <input class="field pin" id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="4" pattern="[0-9]*">
+    <div class="keys" id="keys"></div>
+    <p class="err hidden" id="pin-err"></p>
+    <div class="btn-row">
+      <button class="btn" type="submit">Enter</button>
+      <button class="btn-ghost" type="button" id="pin-cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog class="dialog" id="confirm">
   <p id="confirm-text"></p>
