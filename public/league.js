@@ -73,7 +73,7 @@
     return '<span class="chip ' + kind + '">' + esc(label) + '</span>';
   }
   function matchChips(match, week) {
-    if (!match.teamB) return chip('bye', 'Bye');
+    if (!match.teamB) return '';
     var a = card(match.teamA, week);
     var b = card(match.teamB, week);
     if (!a || !b || a.status !== 'complete' || b.status !== 'complete') return '';
